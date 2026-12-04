@@ -1,0 +1,14 @@
+name: hermex
+label: Hermex (MicroSandbox)
+kind: backend
+version: 0.1.0
+author: hermex
+homepage: https://docs.microsandbox.dev
+description: >
+  MicroSandbox microVM terminal backend for Hermes Agent: terminal, file, and
+  code tools run inside an isolated microVM sandbox (local or cloud). Defaults
+  to nousresearch/hermes-sandbox:desktop. Select with
+  `terminal.backend: hermex`.
+requires_hermes: ">=0.21.6"
+provides_tools: []
+provides_hooks: []
