@@ -148,13 +148,15 @@ no manually exposed ports required.
 
 The default image (`nousresearch/hermes-sandbox:desktop`) already includes
 TigerVNC, Xfce, headed Chromium, and `cua-driver`. All you need is to tell Hermes
-to run the desktop inside the hermex sandbox instead of on the host:
+to run the desktop inside the hermex sandbox:
 
 ```bash
-# Run the desktop inside the microVM (not on the gateway host)
 hermes config set bot_desktop.placement terminal
+```
 
-# Optional: auto-start on first computer_use / headed browser call
+Optionally auto-start on the first `computer_use` / headed browser call:
+
+```bash
 hermes config set bot_desktop.auto_start true
 ```
 

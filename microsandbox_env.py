@@ -323,3 +323,24 @@ class HermexEnvironment(BaseEnvironment):
 
     def get_temp_dir(self) -> str:
         return "/tmp"
+
+    def exec_prefix(self, *, user: Optional[str] = None, interactive: bool = True) -> Optional[list[str]]:
+        """Return the local argv prefix that runs its remainder inside the MicroSandbox VM.
+
+        Used by Hermes' ``terminal_backends.streams`` module to relay the RFB byte stream
+        for the bot desktop feature (``bot_desktop.placement: terminal``).
+
+        ``user`` is ignored — MicroSandbox's exec always runs as the sandbox's default user.
+        ``interactive`` is ignored — ``msb sandbox exec`` keeps stdin open by default.
+        """
+        prefix = ["msb", "sandbox", "exec", self._sandbox_name, "--"]
+        # Forward non-default msb home/config to the subprocess so the CLI reaches the same daemon.
+        env_overrides: list[str] = []
+        if self._msb_home:
+            env_overrides.append(f"MSB_HOME={self._msb_home}")
+        if self._config_path:
+            env_overrides.append(f"MSB_CONFIG_PATH={self._config_path}")
+        if env_overrides:
+            # Prepend via env(1) so the variables are set for the msb subprocess itself.
+            return ["env"] + env_overrides + prefix
+        return prefix

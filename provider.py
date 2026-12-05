@@ -127,7 +127,7 @@ class HermexProvider(TerminalEnvironmentProvider):
 
     is_remote = True
     is_container = True
-    supports_streams = False
+    supports_streams = True
     cleanup_stops_processes = True
 
     @property
