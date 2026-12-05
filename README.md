@@ -138,70 +138,80 @@ reconnects to the same VM.
 
 ---
 
-## VNC desktop for bots
+## Bot desktop (VNC screen for agents)
 
-Agents can interact with a full GUI desktop inside the sandbox.
-MicroSandbox supports VNC via [TigerVNC + noVNC](https://docs.microsandbox.dev/how-to/development/vnc-desktop).
+Hermes has a built-in bot screen feature that runs a full GUI desktop (TigerVNC + Xfce)
+inside the sandbox and streams it to the gateway UI via an authenticated WebSocket —
+no manually exposed ports required.
 
-### Quick start
+### Enable bot screen with hermex
 
-Configure hermex to use a desktop-capable image with the VNC port exposed:
+The default image (`nousresearch/hermes-sandbox:desktop`) already includes
+TigerVNC, Xfce, headed Chromium, and `cua-driver`. All you need is to tell Hermes
+to run the desktop inside the hermex sandbox instead of on the host:
 
 ```bash
-# Point to an image that has VNC pre-installed, or build your own (see below)
-hermes config set terminal.hermex_image debian:bookworm-slim
-hermes config set terminal.hermex_ports "6080:6080"
-hermes config set terminal.hermex_cpu 2
+# Run the desktop inside the microVM (not on the gateway host)
+hermes config set bot_desktop.placement terminal
+
+# Optional: auto-start on first computer_use / headed browser call
+hermes config set bot_desktop.auto_start true
+```
+
+Then manage it with:
+
+```bash
+hermes computer-use screen status    # check status
+hermes computer-use screen start     # launch
+hermes computer-use screen stop      # stop
+hermes computer-use screen install   # install desktop packages (if using a custom image)
+```
+
+The screen is accessible through the Hermes gateway UI — no port forwarding needed.
+Hermes bridges the RFB stream through its own authenticated WebSocket (`/api/display/ws`).
+
+### Bot desktop config reference
+
+| Config key (`bot_desktop.*`) | Default | Description |
+|------------------------------|---------|-------------|
+| `placement` | `auto` | `terminal` = inside microVM, `gateway` = on host |
+| `auto_start` | `false` | Auto-launch on first `computer_use` / headed browser call |
+| `geometry` | `1440x900` | Screen resolution |
+| `idle_stop_minutes` | `30` | Auto-stop after N minutes idle (`0` = keep running) |
+| `min_free_memory_mb` | `1536` | Refuse to start if free memory is below this |
+
+### Custom desktop image
+
+If you use a custom image that lacks the desktop packages, install them inside the sandbox:
+
+```bash
+hermes computer-use screen install -y
+```
+
+Or pre-bake them into your image (Debian/Ubuntu):
+
+```bash
+apt-get install -y tigervnc-standalone-server xfce4-panel xfwm4 xfdesktop4 \
+  xfce4-settings xfce4-terminal dbus-x11 x11-xserver-utils x11-utils xauth \
+  fonts-dejavu-core
+```
+
+Minimum memory recommendation: **1.5–2 GB** (Xvnc + Xfce ≈ 220 MB; headed Chromium adds 550 MB+ per page).
+
+```bash
 hermes config set terminal.hermex_memory 2048
 ```
 
-The `hermex_ports` value is `host:guest` — multiple ports use comma separation:
-`"6080:6080,8080:8080"`.
+### Port forwarding (optional)
 
-### Build a desktop image
-
-Create a `Dockerfile` based on the MicroSandbox VNC recipe:
-
-```dockerfile
-FROM debian:bookworm-slim
-
-RUN apt-get update && apt-get install -y --no-install-recommends \
-      tigervnc-standalone-server novnc websockify \
-      openbox lxqt-core xterm dbus-x11 \
-    && rm -rf /var/lib/apt/lists/*
-
-COPY start-vnc.sh /usr/local/bin/start-vnc.sh
-RUN chmod +x /usr/local/bin/start-vnc.sh
-```
-
-`start-vnc.sh`:
+`hermex_ports` is available for forwarding arbitrary ports from the microVM to the host
+(e.g. a web server the agent starts). It is **not** needed for bot screen, which routes
+through Hermes' own WebSocket bridge.
 
 ```bash
-#!/bin/bash
-mkdir -p ~/.vnc
-printf '#!/bin/sh\nopenbox &\n' > ~/.vnc/xstartup
-chmod +x ~/.vnc/xstartup
-# Start VNC on display :1, no password, listen only on localhost
-vncserver :1 -geometry 1280x800 -depth 24 -SecurityTypes None \
-           -rfbport 5901 -localhost yes &
-# noVNC proxy: browser → localhost:6080 → VNC :5901
-websockify --web /usr/share/novnc 6080 localhost:5901 &
-wait
+# Example: expose a dev server on port 3000
+hermes config set terminal.hermex_ports "3000:3000"
 ```
-
-Build and push the image, then set `hermex_image` to it.
-
-### Access the desktop
-
-Once the sandbox is running and the VNC server inside has started:
-
-```
-http://127.0.0.1:6080/vnc.html?autoconnect=1&resize=scale
-```
-
-> **Security**: VNC auth is disabled by default. The listener is bound to
-> `127.0.0.1` only — keep it that way to avoid exposing an unauthenticated
-> desktop to the network.
 
 ---
 
