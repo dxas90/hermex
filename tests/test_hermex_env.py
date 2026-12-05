@@ -99,7 +99,8 @@ class TestSandboxFactorySeam:
         assert output == "world"
         assert code == 0
         assert fake.ensure_running_calls == 1
-        assert fake.exec_calls == [("bash", ["-c", "echo world"])]
+        # The first exec call is _ensure_system_dbus; the second is our command.
+        assert fake.exec_calls[-1] == ("bash", ["-c", "echo world"])
 
     def test_cleanup_stops_sandbox(self):
         fake = FakeSandbox()
@@ -123,6 +124,7 @@ class TestSandboxFactorySeam:
     def test_exec_after_cleanup_returns_error(self):
         fake = FakeSandbox()
         env = make_env(fake)
+        exec_calls_before_cleanup = len(fake.exec_calls)
         env.cleanup()
 
         handle = env._run_bash("ls")
@@ -130,7 +132,8 @@ class TestSandboxFactorySeam:
 
         assert "not running" in output
         assert code == 1
-        assert len(fake.exec_calls) == 0
+        # No new exec calls after cleanup (the dbus setup ran before cleanup)
+        assert len(fake.exec_calls) == exec_calls_before_cleanup
 
     def test_stderr_appended_to_stdout(self):
         fake = FakeSandbox()

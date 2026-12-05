@@ -213,6 +213,7 @@ class HermexEnvironment(BaseEnvironment):
         self._stopping = False
 
         self._start_sandbox()
+        self._ensure_system_dbus()
         self.init_session()
 
     # ------------------------------------------------------------------
@@ -240,6 +241,33 @@ class HermexEnvironment(BaseEnvironment):
             raise RuntimeError(
                 f"Failed to start Hermex sandbox {self._sandbox_name!r}: {exc}"
             ) from exc
+
+    def _ensure_system_dbus(self) -> None:
+        """Start the dbus system daemon if it isn't already running.
+
+        xfdesktop unconditionally tries to connect to the system bus during init and exits
+        when it can't (the socket at /run/dbus/system_bus_socket is absent in a fresh microVM
+        because dbus-daemon --system was never started).  Running it here — once per sandbox
+        resume, as root — means the socket exists before ``sandbox_host.start()`` launches
+        the desktop.  Idempotent: the check exits 0 if the socket already exists.
+        """
+        sb = self._sb
+        if sb is None:
+            return
+        try:
+            script = (
+                "if [ -S /run/dbus/system_bus_socket ]; then exit 0; fi; "
+                "mkdir -p /run/dbus; "
+                "dbus-daemon --system --fork 2>/dev/null || true; "
+                "for _ in $(seq 1 20); do [ -S /run/dbus/system_bus_socket ] && exit 0; sleep 0.1; done"
+            )
+            result = run_sync(sb.exec("bash", ["-c", script], timeout=10.0))
+            if result.exit_code != 0:
+                logger.debug("Hermex: system dbus setup exited %d (non-fatal)", result.exit_code)
+            else:
+                logger.debug("Hermex: system dbus ready.")
+        except Exception as exc:
+            logger.debug("Hermex: system dbus setup failed (non-fatal): %s", exc)
 
     def _stop_sandbox(self) -> None:
         """Stop the sandbox, preserving its disk state for the next session."""
