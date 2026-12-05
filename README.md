@@ -107,7 +107,7 @@ A healthy hermex entry looks like:
 > # Recommended — survives gateway restarts
 > hermes config set terminal.hermex_home /home/daniel/DATA/.microsandbox
 > # or
-> hermes config set terminal.hermex_config_path /home/daniel/DATA/.microsandbox/config.json
+> hermes config set terminal.hermex_config_path /home/daniel/.microsandbox/config.json
 > ```
 
 ```bash
