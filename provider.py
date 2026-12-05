@@ -105,7 +105,7 @@ class HermexProvider(TerminalEnvironmentProvider):
 
     @property
     def strip_env_keys(self) -> frozenset:
-        return frozenset({"MSB_API_KEY", "MSB_CONFIG_PATH"})
+        return frozenset({"MSB_API_KEY", "MSB_CONFIG_PATH", "MSB_HOME"})
 
     @property
     def default_cwd(self) -> Optional[str]:
@@ -153,6 +153,9 @@ class HermexProvider(TerminalEnvironmentProvider):
         config_path = os.environ.get("MSB_CONFIG_PATH", "")
         if config_path:
             lines.append(f"MSB_CONFIG_PATH: {config_path}")
+        msb_home = os.environ.get("MSB_HOME", "")
+        if msb_home:
+            lines.append(f"MSB_HOME: {msb_home}")
         return lines
 
     def doctor_checks(self) -> list[tuple[bool, str, str]]:

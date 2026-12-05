@@ -95,13 +95,16 @@ A healthy hermex entry looks like:
 | `hermex_idle_timeout` | — | `1800` | Sandbox idle-timeout in seconds |
 | — | `MSB_API_KEY` | — | Cloud API key (omit for local daemon mode) |
 | — | `MSB_CONFIG_PATH` | — | Path to msb config file (see note below) |
+| — | `MSB_HOME` | — | msb home/data directory (alternative to `MSB_CONFIG_PATH`) |
 | — | `MSB_BACKEND` | — | Backend URL override |
 
-> **`MSB_CONFIG_PATH` note**: the MicroSandbox Rust layer normally reads this env var
-> at process startup. Because the Hermes gateway is long-lived, setting it in a shell
-> after Hermes is already running would normally have no effect. hermex works around
-> this by forwarding `MSB_CONFIG_PATH` through `LocalContext` at sandbox creation time,
-> so your current shell value is always used without restarting the gateway.
+> **`MSB_CONFIG_PATH` / `MSB_HOME` note**: the MicroSandbox Rust layer normally reads
+> these env vars at process startup. Because the Hermes gateway is long-lived, setting
+> them in a shell after Hermes is already running would normally have no effect. hermex
+> works around this by forwarding both through `LocalContext` at sandbox creation time,
+> so your current shell values are always used without restarting the gateway.
+> Use `MSB_HOME` to point directly at your data directory, or `MSB_CONFIG_PATH` to
+> point at a config file that contains a `"home"` field.
 
 ```bash
 # Change the image

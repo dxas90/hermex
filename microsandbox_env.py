@@ -110,13 +110,20 @@ async def _real_sandbox_factory(
     import os
     from microsandbox import Sandbox
 
-    # MSB_CONFIG_PATH is read by the Rust layer when the process starts, so it
-    # won't be picked up if it was set after the gateway launched.  We mirror
-    # it explicitly through LocalContext so it always takes effect.
+    # MSB_CONFIG_PATH and MSB_HOME are read by the Rust layer at process start,
+    # so they have no effect if set after the Hermes gateway launched.  Forward
+    # them explicitly through LocalContext so the current shell values always
+    # take effect without requiring a gateway restart.
     config_path = os.environ.get("MSB_CONFIG_PATH")
-    if config_path:
+    msb_home = os.environ.get("MSB_HOME")
+    if config_path or msb_home:
         from microsandbox_core.contexts import LocalContext
-        sandboxes = Sandbox.ctx(LocalContext(config_path=config_path))
+        ctx_kwargs: dict = {}
+        if config_path:
+            ctx_kwargs["config_path"] = config_path
+        if msb_home:
+            ctx_kwargs["home"] = msb_home
+        sandboxes = Sandbox.ctx(LocalContext(**ctx_kwargs))
         sb = await sandboxes.connect_or_create(
             name,
             image=image,
