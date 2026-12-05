@@ -148,6 +148,48 @@ class TestSandboxFactorySeam:
         assert "err" in output
 
 
+class TestExecPrefix:
+
+    def test_no_user_returns_basic_prefix(self):
+        fake = FakeSandbox()
+        env = make_env(fake, task_id="abc")
+        prefix = env.exec_prefix()
+        assert prefix == ["msb", "sandbox", "exec", "hermes-abc", "--"]
+
+    def test_user_adds_sudo_wrapper(self):
+        fake = FakeSandbox()
+        env = make_env(fake, task_id="abc")
+        prefix = env.exec_prefix(user="pn")
+        assert prefix == ["msb", "sandbox", "exec", "hermes-abc", "--", "sudo", "-u", "pn", "--"]
+
+    def test_msb_home_prepends_env(self):
+        fake = FakeSandbox()
+        env = make_env(fake, task_id="abc", msb_home="/data/.msb")
+        prefix = env.exec_prefix()
+        assert prefix == ["env", "MSB_HOME=/data/.msb", "msb", "sandbox", "exec", "hermes-abc", "--"]
+
+    def test_msb_home_with_user(self):
+        fake = FakeSandbox()
+        env = make_env(fake, task_id="abc", msb_home="/data/.msb")
+        prefix = env.exec_prefix(user="pn")
+        assert prefix == [
+            "env", "MSB_HOME=/data/.msb",
+            "msb", "sandbox", "exec", "hermes-abc", "--",
+            "sudo", "-u", "pn", "--",
+        ]
+
+    def test_config_path_prepends_env(self):
+        fake = FakeSandbox()
+        env = make_env(fake, task_id="abc", config_path="/etc/msb.json")
+        prefix = env.exec_prefix()
+        assert prefix == ["env", "MSB_CONFIG_PATH=/etc/msb.json", "msb", "sandbox", "exec", "hermes-abc", "--"]
+
+    def test_interactive_ignored(self):
+        fake = FakeSandbox()
+        env = make_env(fake, task_id="abc")
+        assert env.exec_prefix(interactive=True) == env.exec_prefix(interactive=False)
+
+
 class TestSandboxName:
 
     def test_prefixed_with_hermes(self):

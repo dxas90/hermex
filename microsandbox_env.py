@@ -330,17 +330,21 @@ class HermexEnvironment(BaseEnvironment):
         Used by Hermes' ``terminal_backends.streams`` module to relay the RFB byte stream
         for the bot desktop feature (``bot_desktop.placement: terminal``).
 
-        ``user`` is ignored — MicroSandbox's exec always runs as the sandbox's default user.
+        When ``user`` is given, wraps with ``sudo -u <user> --`` so the remainder runs
+        as that user inside the sandbox.  Hermes passes ``user="pn"`` for all bot desktop
+        operations (Xvnc, xfwm4, etc.); without this Chromium and xfdesktop refuse to run
+        as root and the display stays black.
+
         ``interactive`` is ignored — ``msb sandbox exec`` keeps stdin open by default.
         """
         prefix = ["msb", "sandbox", "exec", self._sandbox_name, "--"]
-        # Forward non-default msb home/config to the subprocess so the CLI reaches the same daemon.
         env_overrides: list[str] = []
         if self._msb_home:
             env_overrides.append(f"MSB_HOME={self._msb_home}")
         if self._config_path:
             env_overrides.append(f"MSB_CONFIG_PATH={self._config_path}")
         if env_overrides:
-            # Prepend via env(1) so the variables are set for the msb subprocess itself.
-            return ["env"] + env_overrides + prefix
+            prefix = ["env"] + env_overrides + prefix
+        if user:
+            prefix = prefix + ["sudo", "-u", user, "--"]
         return prefix
