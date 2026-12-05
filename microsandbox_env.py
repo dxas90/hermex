@@ -107,16 +107,33 @@ async def _real_sandbox_factory(
     idle_timeout: int,
 ) -> SandboxHandle:
     """Default factory: connect or create a real MicroSandbox VM."""
+    import os
     from microsandbox import Sandbox
 
-    sb = await Sandbox.connect_or_create(
-        name,
-        image=image,
-        cpus=cpus,
-        memory=memory,
-        idle_timeout=idle_timeout,
-        ephemeral=False,
-    )
+    # MSB_CONFIG_PATH is read by the Rust layer when the process starts, so it
+    # won't be picked up if it was set after the gateway launched.  We mirror
+    # it explicitly through LocalContext so it always takes effect.
+    config_path = os.environ.get("MSB_CONFIG_PATH")
+    if config_path:
+        from microsandbox_core.contexts import LocalContext
+        sandboxes = Sandbox.ctx(LocalContext(config_path=config_path))
+        sb = await sandboxes.connect_or_create(
+            name,
+            image=image,
+            cpus=cpus,
+            memory=memory,
+            idle_timeout=idle_timeout,
+            ephemeral=False,
+        )
+    else:
+        sb = await Sandbox.connect_or_create(
+            name,
+            image=image,
+            cpus=cpus,
+            memory=memory,
+            idle_timeout=idle_timeout,
+            ephemeral=False,
+        )
     # Detach so the sandbox is NOT auto-destroyed when this handle goes out
     # of scope; _stop_sandbox() / destroy are the only exit paths.
     await sb.detach()

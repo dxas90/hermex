@@ -105,7 +105,7 @@ class HermexProvider(TerminalEnvironmentProvider):
 
     @property
     def strip_env_keys(self) -> frozenset:
-        return frozenset({"MSB_API_KEY"})
+        return frozenset({"MSB_API_KEY", "MSB_CONFIG_PATH"})
 
     @property
     def default_cwd(self) -> Optional[str]:
@@ -150,6 +150,9 @@ class HermexProvider(TerminalEnvironmentProvider):
             lines.append("MSB_API_KEY: set (remote cloud mode).")
         else:
             lines.append("MSB_API_KEY: not set — using local daemon mode.")
+        config_path = os.environ.get("MSB_CONFIG_PATH", "")
+        if config_path:
+            lines.append(f"MSB_CONFIG_PATH: {config_path}")
         return lines
 
     def doctor_checks(self) -> list[tuple[bool, str, str]]:

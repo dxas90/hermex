@@ -94,7 +94,14 @@ A healthy hermex entry looks like:
 | `hermex_image` | `MSB_IMAGE` | `nousresearch/hermes-sandbox:desktop` | Container image for new sandboxes |
 | `hermex_idle_timeout` | — | `1800` | Sandbox idle-timeout in seconds |
 | — | `MSB_API_KEY` | — | Cloud API key (omit for local daemon mode) |
+| — | `MSB_CONFIG_PATH` | — | Path to msb config file (see note below) |
 | — | `MSB_BACKEND` | — | Backend URL override |
+
+> **`MSB_CONFIG_PATH` note**: the MicroSandbox Rust layer normally reads this env var
+> at process startup. Because the Hermes gateway is long-lived, setting it in a shell
+> after Hermes is already running would normally have no effect. hermex works around
+> this by forwarding `MSB_CONFIG_PATH` through `LocalContext` at sandbox creation time,
+> so your current shell value is always used without restarting the gateway.
 
 ```bash
 # Change the image
