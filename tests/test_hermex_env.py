@@ -99,7 +99,7 @@ class TestSandboxFactorySeam:
         assert output == "world"
         assert code == 0
         assert fake.ensure_running_calls == 1
-        assert fake.exec_calls == [("sh", ["-c", "echo world"])]
+        assert fake.exec_calls == [("bash", ["-c", "echo world"])]
 
     def test_cleanup_stops_sandbox(self):
         fake = FakeSandbox()

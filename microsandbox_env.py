@@ -94,7 +94,7 @@ class SandboxHandle(Protocol):
 
 # Type alias for the factory callable
 SandboxFactory = Callable[
-    [str, str, int, int, float],  # name, image, cpus, memory, idle_timeout
+    [str, str, int, int, int],  # name, image, cpus, memory, idle_timeout
     Any,  # coroutine returning SandboxHandle
 ]
 
@@ -104,7 +104,7 @@ async def _real_sandbox_factory(
     image: str,
     cpus: int,
     memory: int,
-    idle_timeout: float,
+    idle_timeout: int,
 ) -> SandboxHandle:
     """Default factory: connect or create a real MicroSandbox VM."""
     from microsandbox import Sandbox
@@ -185,9 +185,9 @@ class HermexEnvironment(BaseEnvironment):
             self._sb = run_sync(self._sandbox_factory(
                 self._sandbox_name,
                 self._image,
-                self._cpu,
-                self._memory,
-                float(self._idle_timeout),
+                int(self._cpu),
+                int(self._memory),
+                int(self._idle_timeout),
             ))
             logger.info("Hermex: sandbox %r ready.", self._sandbox_name)
         except Exception as exc:
@@ -265,10 +265,10 @@ class HermexEnvironment(BaseEnvironment):
     async def _async_run(self, cmd_string: str, *, sb: SandboxHandle, timeout: int) -> dict:
         await sb.ensure_running()
 
-        # exec("sh", ["-c", script]) is the SDK-idiomatic way to run a shell
-        # script string, supporting &&, pipes, redirects, and all bash-isms
-        # that BaseEnvironment's CWD-tracking wrapper script uses.
-        result = await sb.exec("sh", ["-c", cmd_string], timeout=float(timeout))
+        # BaseEnvironment's CWD-tracking wrapper script uses bash built-ins
+        # (builtin cd, builtin printf, builtin shopt, etc.) so we must invoke
+        # bash, not sh (which on Linux is typically dash and lacks those builtins).
+        result = await sb.exec("bash", ["-c", cmd_string], timeout=float(timeout))
 
         stdout = result.stdout_text or ""
         stderr = result.stderr_text or ""
