@@ -92,19 +92,23 @@ A healthy hermex entry looks like:
 | Config key (`terminal.*`) | Env var | Default | Description |
 |---------------------------|---------|---------|-------------|
 | `hermex_image` | `MSB_IMAGE` | `nousresearch/hermes-sandbox:desktop` | Container image for new sandboxes |
-| `hermex_idle_timeout` | — | `1800` | Sandbox idle-timeout in seconds |
+| `hermex_idle_timeout` | — | `1800` | Idle timeout in seconds |
+| `hermex_home` | `MSB_HOME` | — | msb home/data directory |
+| `hermex_config_path` | `MSB_CONFIG_PATH` | — | Path to msb config file |
 | — | `MSB_API_KEY` | — | Cloud API key (omit for local daemon mode) |
-| — | `MSB_CONFIG_PATH` | — | Path to msb config file (see note below) |
-| — | `MSB_HOME` | — | msb home/data directory (alternative to `MSB_CONFIG_PATH`) |
 | — | `MSB_BACKEND` | — | Backend URL override |
 
-> **`MSB_CONFIG_PATH` / `MSB_HOME` note**: the MicroSandbox Rust layer normally reads
-> these env vars at process startup. Because the Hermes gateway is long-lived, setting
-> them in a shell after Hermes is already running would normally have no effect. hermex
-> works around this by forwarding both through `LocalContext` at sandbox creation time,
-> so your current shell values are always used without restarting the gateway.
-> Use `MSB_HOME` to point directly at your data directory, or `MSB_CONFIG_PATH` to
-> point at a config file that contains a `"home"` field.
+> **Custom msb home**: the MicroSandbox Rust layer normally reads `MSB_HOME` /
+> `MSB_CONFIG_PATH` at process startup. Because the Hermes gateway is long-lived,
+> shell exports set after launch are ignored. Use the config keys instead — they are
+> read from `config.yaml` at sandbox creation time and always take effect:
+>
+> ```bash
+> # Recommended — survives gateway restarts
+> hermes config set terminal.hermex_home /home/daniel/DATA/.microsandbox
+> # or
+> hermes config set terminal.hermex_config_path /home/daniel/DATA/.microsandbox/config.json
+> ```
 
 ```bash
 # Change the image

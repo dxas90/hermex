@@ -150,12 +150,12 @@ class HermexProvider(TerminalEnvironmentProvider):
             lines.append("MSB_API_KEY: set (remote cloud mode).")
         else:
             lines.append("MSB_API_KEY: not set — using local daemon mode.")
-        config_path = os.environ.get("MSB_CONFIG_PATH", "")
+        config_path = _resolve_config("hermex_config_path", None, env_var="MSB_CONFIG_PATH") or None
+        msb_home = _resolve_config("hermex_home", None, env_var="MSB_HOME") or None
         if config_path:
-            lines.append(f"MSB_CONFIG_PATH: {config_path}")
-        msb_home = os.environ.get("MSB_HOME", "")
+            lines.append(f"MSB config path: {config_path} (terminal.hermex_config_path / $MSB_CONFIG_PATH)")
         if msb_home:
-            lines.append(f"MSB_HOME: {msb_home}")
+            lines.append(f"MSB home: {msb_home} (terminal.hermex_home / $MSB_HOME)")
         return lines
 
     def doctor_checks(self) -> list[tuple[bool, str, str]]:
@@ -186,6 +186,8 @@ class HermexProvider(TerminalEnvironmentProvider):
             "hermex_image", _default_image(), env_var="MSB_IMAGE"
         )
         idle_timeout = _resolve_config("hermex_idle_timeout", _DEFAULT_IDLE_TIMEOUT, coerce=int)
+        config_path = _resolve_config("hermex_config_path", None, env_var="MSB_CONFIG_PATH") or None
+        msb_home = _resolve_config("hermex_home", None, env_var="MSB_HOME") or None
         cc = container_config or {}
 
         return HermexEnvironment(
@@ -196,4 +198,6 @@ class HermexProvider(TerminalEnvironmentProvider):
             cpu=cc.get("container_cpu", 1),
             memory=cc.get("container_memory", 512),
             idle_timeout=idle_timeout,
+            config_path=config_path,
+            msb_home=msb_home,
         )

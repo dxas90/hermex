@@ -94,7 +94,8 @@ class SandboxHandle(Protocol):
 
 # Type alias for the factory callable
 SandboxFactory = Callable[
-    [str, str, int, int, int],  # name, image, cpus, memory, idle_timeout
+    [str, str, int, int, int, Optional[str], Optional[str]],
+    # name, image, cpus, memory, idle_timeout, config_path, msb_home
     Any,  # coroutine returning SandboxHandle
 ]
 
@@ -105,24 +106,29 @@ async def _real_sandbox_factory(
     cpus: int,
     memory: int,
     idle_timeout: int,
+    config_path: Optional[str] = None,
+    msb_home: Optional[str] = None,
 ) -> SandboxHandle:
-    """Default factory: connect or create a real MicroSandbox VM."""
+    """Default factory: connect or create a real MicroSandbox VM.
+
+    config_path and msb_home are forwarded through LocalContext so they take
+    effect even when MSB_CONFIG_PATH / MSB_HOME were set after the gateway
+    launched (the Rust layer only reads those env vars at process start).
+    Priority: explicit arg > env var.
+    """
     import os
     from microsandbox import Sandbox
 
-    # MSB_CONFIG_PATH and MSB_HOME are read by the Rust layer at process start,
-    # so they have no effect if set after the Hermes gateway launched.  Forward
-    # them explicitly through LocalContext so the current shell values always
-    # take effect without requiring a gateway restart.
-    config_path = os.environ.get("MSB_CONFIG_PATH")
-    msb_home = os.environ.get("MSB_HOME")
-    if config_path or msb_home:
+    resolved_config = config_path or os.environ.get("MSB_CONFIG_PATH")
+    resolved_home = msb_home or os.environ.get("MSB_HOME")
+
+    if resolved_config or resolved_home:
         from microsandbox_core.contexts import LocalContext
         ctx_kwargs: dict = {}
-        if config_path:
-            ctx_kwargs["config_path"] = config_path
-        if msb_home:
-            ctx_kwargs["home"] = msb_home
+        if resolved_config:
+            ctx_kwargs["config_path"] = resolved_config
+        if resolved_home:
+            ctx_kwargs["home"] = resolved_home
         sandboxes = Sandbox.ctx(LocalContext(**ctx_kwargs))
         sb = await sandboxes.connect_or_create(
             name,
@@ -179,6 +185,8 @@ class HermexEnvironment(BaseEnvironment):
         cpu: int = 1,
         memory: int = 512,
         idle_timeout: int = 1800,
+        config_path: Optional[str] = None,
+        msb_home: Optional[str] = None,
         sandbox_factory: Optional[SandboxFactory] = None,
         hermes_runtime: Optional[HermesRuntime] = None,
     ) -> None:
@@ -188,6 +196,8 @@ class HermexEnvironment(BaseEnvironment):
         self._cpu = cpu
         self._memory = memory
         self._idle_timeout = idle_timeout
+        self._config_path = config_path
+        self._msb_home = msb_home
         self._sandbox_name = _sandbox_name(task_id, self._hermes)
         self._sandbox_factory = sandbox_factory or _real_sandbox_factory
         self._sb: Optional[SandboxHandle] = None
@@ -212,6 +222,8 @@ class HermexEnvironment(BaseEnvironment):
                 int(self._cpu),
                 int(self._memory),
                 int(self._idle_timeout),
+                self._config_path,
+                self._msb_home,
             ))
             logger.info("Hermex: sandbox %r ready.", self._sandbox_name)
         except Exception as exc:
