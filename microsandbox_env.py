@@ -330,10 +330,14 @@ class HermexEnvironment(BaseEnvironment):
         Used by Hermes' ``terminal_backends.streams`` module to relay the RFB byte stream
         for the bot desktop feature (``bot_desktop.placement: terminal``).
 
-        When ``user`` is given, wraps with ``sudo -u <user> --`` so the remainder runs
+        When ``user`` is given, wraps with ``runuser -u <user> --`` so the remainder runs
         as that user inside the sandbox.  Hermes passes ``user="pn"`` for all bot desktop
         operations (Xvnc, xfwm4, etc.); without this Chromium and xfdesktop refuse to run
         as root and the display stays black.
+
+        ``runuser`` (util-linux) is preferred over ``sudo``: it works unconditionally when
+        the caller is root (no sudoers entry required, no PAM overhead).  The
+        ``nousresearch/hermes-sandbox:desktop`` image ships it at ``/usr/sbin/runuser``.
 
         ``interactive`` is ignored — ``msb sandbox exec`` keeps stdin open by default.
         """
@@ -346,5 +350,5 @@ class HermexEnvironment(BaseEnvironment):
         if env_overrides:
             prefix = ["env"] + env_overrides + prefix
         if user:
-            prefix = prefix + ["sudo", "-u", user, "--"]
+            prefix = prefix + ["runuser", "-u", user, "--"]
         return prefix

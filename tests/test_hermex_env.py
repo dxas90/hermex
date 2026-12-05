@@ -156,11 +156,11 @@ class TestExecPrefix:
         prefix = env.exec_prefix()
         assert prefix == ["msb", "sandbox", "exec", "hermes-abc", "--"]
 
-    def test_user_adds_sudo_wrapper(self):
+    def test_user_adds_runuser_wrapper(self):
         fake = FakeSandbox()
         env = make_env(fake, task_id="abc")
         prefix = env.exec_prefix(user="pn")
-        assert prefix == ["msb", "sandbox", "exec", "hermes-abc", "--", "sudo", "-u", "pn", "--"]
+        assert prefix == ["msb", "sandbox", "exec", "hermes-abc", "--", "runuser", "-u", "pn", "--"]
 
     def test_msb_home_prepends_env(self):
         fake = FakeSandbox()
@@ -175,7 +175,7 @@ class TestExecPrefix:
         assert prefix == [
             "env", "MSB_HOME=/data/.msb",
             "msb", "sandbox", "exec", "hermes-abc", "--",
-            "sudo", "-u", "pn", "--",
+            "runuser", "-u", "pn", "--",
         ]
 
     def test_config_path_prepends_env(self):
