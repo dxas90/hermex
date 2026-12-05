@@ -95,6 +95,7 @@ A healthy hermex entry looks like:
 | `hermex_idle_timeout` | — | `1800` | Idle timeout in seconds |
 | `hermex_home` | `MSB_HOME` | — | msb home/data directory |
 | `hermex_config_path` | `MSB_CONFIG_PATH` | — | Path to msb config file |
+| `hermex_ports` | — | — | Host→guest port mappings (e.g. `6080:6080`) |
 | — | `MSB_API_KEY` | — | Cloud API key (omit for local daemon mode) |
 | — | `MSB_BACKEND` | — | Backend URL override |
 
@@ -137,7 +138,74 @@ reconnects to the same VM.
 
 ---
 
-## Troubleshooting
+## VNC desktop for bots
+
+Agents can interact with a full GUI desktop inside the sandbox.
+MicroSandbox supports VNC via [TigerVNC + noVNC](https://docs.microsandbox.dev/how-to/development/vnc-desktop).
+
+### Quick start
+
+Configure hermex to use a desktop-capable image with the VNC port exposed:
+
+```bash
+# Point to an image that has VNC pre-installed, or build your own (see below)
+hermes config set terminal.hermex_image debian:bookworm-slim
+hermes config set terminal.hermex_ports "6080:6080"
+hermes config set terminal.hermex_cpu 2
+hermes config set terminal.hermex_memory 2048
+```
+
+The `hermex_ports` value is `host:guest` — multiple ports use comma separation:
+`"6080:6080,8080:8080"`.
+
+### Build a desktop image
+
+Create a `Dockerfile` based on the MicroSandbox VNC recipe:
+
+```dockerfile
+FROM debian:bookworm-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      tigervnc-standalone-server novnc websockify \
+      openbox lxqt-core xterm dbus-x11 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY start-vnc.sh /usr/local/bin/start-vnc.sh
+RUN chmod +x /usr/local/bin/start-vnc.sh
+```
+
+`start-vnc.sh`:
+
+```bash
+#!/bin/bash
+mkdir -p ~/.vnc
+printf '#!/bin/sh\nopenbox &\n' > ~/.vnc/xstartup
+chmod +x ~/.vnc/xstartup
+# Start VNC on display :1, no password, listen only on localhost
+vncserver :1 -geometry 1280x800 -depth 24 -SecurityTypes None \
+           -rfbport 5901 -localhost yes &
+# noVNC proxy: browser → localhost:6080 → VNC :5901
+websockify --web /usr/share/novnc 6080 localhost:5901 &
+wait
+```
+
+Build and push the image, then set `hermex_image` to it.
+
+### Access the desktop
+
+Once the sandbox is running and the VNC server inside has started:
+
+```
+http://127.0.0.1:6080/vnc.html?autoconnect=1&resize=scale
+```
+
+> **Security**: VNC auth is disabled by default. The listener is bound to
+> `127.0.0.1` only — keep it that way to avoid exposing an unauthenticated
+> desktop to the network.
+
+---
+
+
 
 ### Commands fail with `builtin: not found`
 

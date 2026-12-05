@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import functools
+import json
 import logging
 import os
 from typing import Any, Callable, Optional, TypeVar
@@ -54,6 +55,48 @@ def _default_image() -> str:
         return DEFAULT_SANDBOX_IMAGE
     except Exception:
         return _DEFAULT_IMAGE
+
+
+def _parse_ports(raw: Any) -> Optional[dict]:
+    """Parse hermex_ports config value into a {host_port: guest_port} dict.
+
+    Accepts:
+    - dict already (from YAML config): {"6080": 6080}  → {6080: 6080}
+    - JSON string: '{"6080": 6080}'
+    - "host:guest" string: "6080:6080"
+    - "host:guest,host:guest" list string: "6080:6080,8080:8080"
+    Returns None when raw is falsy or unparseable.
+    """
+    if not raw:
+        return None
+    if isinstance(raw, dict):
+        try:
+            return {int(k): int(v) for k, v in raw.items()}
+        except (ValueError, TypeError):
+            return None
+    s = str(raw).strip()
+    if not s:
+        return None
+    # Try JSON
+    if s.startswith("{"):
+        try:
+            d = json.loads(s)
+            return {int(k): int(v) for k, v in d.items()}
+        except Exception:
+            return None
+    # Try "host:guest" or "host:guest,..."
+    result: dict = {}
+    for part in s.split(","):
+        part = part.strip()
+        if ":" in part:
+            left, _, right = part.partition(":")
+            try:
+                result[int(left.strip())] = int(right.strip())
+            except ValueError:
+                return None
+        else:
+            return None
+    return result or None
 
 
 @functools.cache
@@ -156,6 +199,10 @@ class HermexProvider(TerminalEnvironmentProvider):
             lines.append(f"MSB config path: {config_path} (terminal.hermex_config_path / $MSB_CONFIG_PATH)")
         if msb_home:
             lines.append(f"MSB home: {msb_home} (terminal.hermex_home / $MSB_HOME)")
+        raw_ports = _resolve_config("hermex_ports", None)
+        ports = _parse_ports(raw_ports)
+        if ports:
+            lines.append(f"Ports: {ports} (terminal.hermex_ports).")
         return lines
 
     def doctor_checks(self) -> list[tuple[bool, str, str]]:
@@ -188,6 +235,8 @@ class HermexProvider(TerminalEnvironmentProvider):
         idle_timeout = _resolve_config("hermex_idle_timeout", _DEFAULT_IDLE_TIMEOUT, coerce=int)
         config_path = _resolve_config("hermex_config_path", None, env_var="MSB_CONFIG_PATH") or None
         msb_home = _resolve_config("hermex_home", None, env_var="MSB_HOME") or None
+        raw_ports = _resolve_config("hermex_ports", None)
+        ports = _parse_ports(raw_ports)
         cc = container_config or {}
 
         return HermexEnvironment(
@@ -200,4 +249,5 @@ class HermexProvider(TerminalEnvironmentProvider):
             idle_timeout=idle_timeout,
             config_path=config_path,
             msb_home=msb_home,
+            ports=ports,
         )

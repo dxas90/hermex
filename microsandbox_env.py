@@ -94,8 +94,8 @@ class SandboxHandle(Protocol):
 
 # Type alias for the factory callable
 SandboxFactory = Callable[
-    [str, str, int, int, int, Optional[str], Optional[str]],
-    # name, image, cpus, memory, idle_timeout, config_path, msb_home
+    [str, str, int, int, int, Optional[str], Optional[str], Optional[dict]],
+    # name, image, cpus, memory, idle_timeout, config_path, msb_home, ports
     Any,  # coroutine returning SandboxHandle
 ]
 
@@ -108,6 +108,7 @@ async def _real_sandbox_factory(
     idle_timeout: int,
     config_path: Optional[str] = None,
     msb_home: Optional[str] = None,
+    ports: Optional[dict] = None,
 ) -> SandboxHandle:
     """Default factory: connect or create a real MicroSandbox VM.
 
@@ -121,6 +122,10 @@ async def _real_sandbox_factory(
 
     resolved_config = config_path or os.environ.get("MSB_CONFIG_PATH")
     resolved_home = msb_home or os.environ.get("MSB_HOME")
+
+    extra_kwargs: dict = {}
+    if ports:
+        extra_kwargs["ports"] = ports
 
     if resolved_config or resolved_home:
         from microsandbox_core.contexts import LocalContext
@@ -137,6 +142,7 @@ async def _real_sandbox_factory(
             memory=memory,
             idle_timeout=idle_timeout,
             ephemeral=False,
+            **extra_kwargs,
         )
     else:
         sb = await Sandbox.connect_or_create(
@@ -146,6 +152,7 @@ async def _real_sandbox_factory(
             memory=memory,
             idle_timeout=idle_timeout,
             ephemeral=False,
+            **extra_kwargs,
         )
     # Detach so the sandbox is NOT auto-destroyed when this handle goes out
     # of scope; _stop_sandbox() / destroy are the only exit paths.
@@ -187,6 +194,7 @@ class HermexEnvironment(BaseEnvironment):
         idle_timeout: int = 1800,
         config_path: Optional[str] = None,
         msb_home: Optional[str] = None,
+        ports: Optional[dict] = None,
         sandbox_factory: Optional[SandboxFactory] = None,
         hermes_runtime: Optional[HermesRuntime] = None,
     ) -> None:
@@ -198,6 +206,7 @@ class HermexEnvironment(BaseEnvironment):
         self._idle_timeout = idle_timeout
         self._config_path = config_path
         self._msb_home = msb_home
+        self._ports = ports
         self._sandbox_name = _sandbox_name(task_id, self._hermes)
         self._sandbox_factory = sandbox_factory or _real_sandbox_factory
         self._sb: Optional[SandboxHandle] = None
@@ -224,6 +233,7 @@ class HermexEnvironment(BaseEnvironment):
                 int(self._idle_timeout),
                 self._config_path,
                 self._msb_home,
+                self._ports,
             ))
             logger.info("Hermex: sandbox %r ready.", self._sandbox_name)
         except Exception as exc:

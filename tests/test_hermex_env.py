@@ -60,7 +60,7 @@ class FakeSandbox:
 
 def make_factory(fake: FakeSandbox):
     """Return a sandbox_factory coroutine that always yields ``fake``."""
-    async def factory(name, image, cpus, memory, idle_timeout, config_path=None, msb_home=None):
+    async def factory(name, image, cpus, memory, idle_timeout, config_path=None, msb_home=None, ports=None):
         return fake
     return factory
 
